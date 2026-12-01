@@ -1,7 +1,9 @@
 import pytest
+from structlog.testing import capture_logs
 
 from app.models import DeviceCreate
 from app.repositories.device_repository import InMemoryDeviceRepository
+from app.routes.devices import register_device
 from app.services.device_service import (
     DeviceAlreadyExistsError,
     DeviceNotFoundError,
@@ -28,12 +30,26 @@ def make_device(device_id: str = "router-01", status: str = "online") -> DeviceC
 def test_registration(service_and_repository) -> None:
     service, _ = service_and_repository
 
-    device = service.register(make_device())
+    with capture_logs() as events:
+        device = service.register(make_device())
 
     assert device.device_id == "router-01"
     assert device.status == "online"
     assert service.get("router-01") == device
     assert service.list() == [device]
+    assert any(
+        event["event"] == "device_registered" and event["device_id"] == "router-01"
+        for event in events
+    )
+
+
+def test_registration_route_logs_request_event(service_and_repository) -> None:
+    service, _ = service_and_repository
+
+    with capture_logs() as events:
+        register_device(make_device(), service)
+
+    assert sum(event["event"] == "device_registration_requested" for event in events) == 1
 
 
 def test_empty_device_summary(service_and_repository) -> None:
@@ -88,8 +104,10 @@ def test_duplicate_registration_raises_device_already_exists(service_and_reposit
 def test_get_missing_device_raises_device_not_found(service_and_repository) -> None:
     service, _ = service_and_repository
 
-    with pytest.raises(DeviceNotFoundError):
-        service.get("missing-device")
+    with capture_logs() as events:
+        with pytest.raises(DeviceNotFoundError):
+            service.get("missing-device")
+    assert events == []
 
 
 def test_updating_missing_device_raises_device_not_found(service_and_repository) -> None:
@@ -111,7 +129,8 @@ def test_online_to_offline_creates_one_alert(service_and_repository) -> None:
     service, repository = service_and_repository
     service.register(make_device())
 
-    updated_device = service.update_status("router-01", "offline")
+    with capture_logs() as events:
+        updated_device = service.update_status("router-01", "offline")
 
     alerts = repository.list_alerts()
     assert updated_device.status == "offline"
@@ -119,6 +138,10 @@ def test_online_to_offline_creates_one_alert(service_and_repository) -> None:
     assert alerts[0].device_id == "router-01"
     assert "went offline" in alerts[0].message
     assert alerts[0].timestamp.utcoffset().total_seconds() == 0
+    assert [event["event"] for event in events] == [
+        "device_status_changed",
+        "offline_alert_created",
+    ]
 
 
 def test_repeated_offline_update_does_not_create_another_alert(service_and_repository) -> None:

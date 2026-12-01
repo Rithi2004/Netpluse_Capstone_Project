@@ -49,3 +49,7 @@ Run the service tests from the project root:
 ```bash
 python -m pytest -q
 ```
+
+## Structured Logging and Redaction
+
+Application events are emitted as JSON. The logging processor masks values whose exact field names are `password`, `token`, `api_key`, `authorization`, or `secret`, matched without regard to case. This redaction is a last-resort safety net, not permission to log sensitive data. Developers must still avoid logging complete request bodies, personal data, or nested structures that may contain sensitive values.
