@@ -35,6 +35,7 @@ python -m examples.async_probe_demo
 - `POST /devices` registers a device and returns `201`.
 - `GET /devices` lists devices and optionally accepts `status`, `device_type`, `search` (case-insensitive match against device ID, name, or IP), `limit` (1-100), and `offset` (0 or greater). Results are sorted by device ID before pagination. Without pagination parameters, all matching devices are returned; an offset without a limit uses the default page size of 20.
 - `GET /devices/summary` returns device totals, status counts, and sorted unique device types.
+- `GET /analytics/devices` returns grouped device totals, per-type status counts, alert counts per device, repeated-alert devices, and each device's latest alert.
 - `GET /devices/{device_id}` retrieves a device.
 - `PATCH /devices/{device_id}/status` updates a device to `online` or `offline`.
 - `GET /alerts` lists offline alerts. An alert is created when an existing device changes from `online` to `offline`.
