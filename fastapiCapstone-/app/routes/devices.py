@@ -1,9 +1,17 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 import structlog
 
+from app.config import MAX_PAGE_SIZE
 from app.dependencies import get_device_service
 from app.logging_config import safe_device_id
-from app.models import DeviceCreate, DeviceResponse, DeviceSummary, StatusUpdate
+from app.models import (
+	DeviceCreate,
+	DeviceResponse,
+	DeviceStatus,
+	DeviceSummary,
+	DeviceType,
+	StatusUpdate,
+)
 from app.services.device_service import DeviceService
 from app.services.probe import simulate_device_probe
 
@@ -28,9 +36,20 @@ def register_device(
 
 @router.get("", response_model=list[DeviceResponse])
 def list_devices(
+	status_filter: DeviceStatus | None = Query(default=None, alias="status"),
+	device_type: DeviceType | None = None,
+	search: str | None = None,
+	limit: int | None = Query(default=None, ge=1, le=MAX_PAGE_SIZE),
+	offset: int | None = Query(default=None, ge=0),
 	service: DeviceService = Depends(get_device_service),
 ) -> list[DeviceResponse]:
-	return service.list()
+	return service.list(
+		status=status_filter,
+		device_type=device_type,
+		search=search,
+		limit=limit,
+		offset=offset,
+	)
 
 
 @router.get("/summary", response_model=DeviceSummary)

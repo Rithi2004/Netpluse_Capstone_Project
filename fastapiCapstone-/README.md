@@ -1,8 +1,8 @@
 # Device API
 
-A small modular FastAPI service for registering and managing network devices. Routes handle HTTP requests, the service layer applies device rules, the repository keeps data in memory, and the events module creates alerts when a device goes offline.
+A small modular FastAPI service for registering and managing network devices. Routes handle HTTP requests, the service layer applies device rules, the SQLAlchemy repository stores devices in SQLite, and the events module creates alerts when a device goes offline.
 
-Device and alert data is stored only in process memory and shared across requests while the application is running. Restarting the server clears all registered devices and alerts; no database or persistent storage is used.
+Device and alert data is stored in the project's SQLite database (`netpulse.db`) and persists across application restarts.
 
 ## Setup
 
@@ -33,7 +33,7 @@ python -m examples.async_probe_demo
 ## Endpoints
 
 - `POST /devices` registers a device and returns `201`.
-- `GET /devices` lists registered devices.
+- `GET /devices` lists devices and optionally accepts `status`, `device_type`, `search` (case-insensitive match against device ID, name, or IP), `limit` (1-100), and `offset` (0 or greater). Results are sorted by device ID before pagination. Without pagination parameters, all matching devices are returned; an offset without a limit uses the default page size of 20.
 - `GET /devices/summary` returns device totals, status counts, and sorted unique device types.
 - `GET /devices/{device_id}` retrieves a device.
 - `PATCH /devices/{device_id}/status` updates a device to `online` or `offline`.
@@ -42,6 +42,8 @@ python -m examples.async_probe_demo
 
 Device types are `router`, `switch`, or `server`; IP addresses must be IPv4. Status defaults to `online` when omitted during registration.
 
+Seed the 15 demo devices from the project root with `python -m scripts.seed_devices`. Existing records with a matching demo name or IP address are skipped; new rows receive UUID device IDs.
+
 ## Tests
 
 Run the service tests from the project root:
@@ -49,6 +51,19 @@ Run the service tests from the project root:
 ```bash
 python -m pytest -q
 ```
+
+## Dashboard
+
+With the FastAPI server running at `http://127.0.0.1:8000`, start the dashboard in another terminal:
+
+```bash
+cd frontend
+npm install
+npm run build
+npm run dev
+```
+
+Open the Vite URL shown in the terminal (usually `http://localhost:5173`). The Vite development server proxies `/devices` to the FastAPI service.
 
 ## Structured Logging and Redaction
 
